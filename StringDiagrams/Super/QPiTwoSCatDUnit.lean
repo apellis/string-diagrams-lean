@@ -149,7 +149,49 @@ theorem unitInv₂_comp {a b : B} {f g h : a ⟶ b} (x : hom1U (R := R) f ⟶ ho
     (y : hom1U (R := R) g ⟶ hom1U h) : unitInv₂ (x ≫ y) = unitInv₂ x ≫ unitInv₂ y :=
   unitInv₂_eq (by rw [PrelaxFunctor.map₂_comp, unit_map₂_unitInv₂, unit_map₂_unitInv₂]; rfl)
 
-set_option maxHeartbeats 1000000 in
+/-! The pseudofunctor laws of `counit`, each stated with the 1-morphisms of `𝔄` written as
+projections, so that no law has to be recovered by unification through the nested structures. -/
+
+section CounitLaws
+variable {a b c d : GUnderlying2 R (QAssociated2 R B)}
+set_option backward.isDefEq.respectTransparency false
+
+/-- `unitInv₂` on 2-morphisms of the underlying 2-category. -/
+abbrev counitMap₂ {f g : a ⟶ b} (x : f ⟶ g) : f.obj.obj.obj.obj ⟶ g.obj.obj.obj.obj :=
+  unitInv₂ (R := R) (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) x
+
+theorem counitMap₂_id (f : a ⟶ b) : counitMap₂ (𝟙 f) = 𝟙 f.obj.obj.obj.obj :=
+  unitInv₂_eq (f := f.obj.obj.obj.obj) (g := f.obj.obj.obj.obj)
+    ((unit R B).map₂_id f.obj.obj.obj.obj).symm
+
+theorem counitMap₂_comp {f g h : a ⟶ b} (x : f ⟶ g) (y : g ⟶ h) :
+    counitMap₂ (x ≫ y) = counitMap₂ x ≫ counitMap₂ y :=
+  unitInv₂_comp (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) (h := h.obj.obj.obj.obj) x y
+
+theorem counitMap₂_whiskerLeft (f : a ⟶ b) {g h : b ⟶ c} (x : g ⟶ h) :
+    counitMap₂ (f ◁ x) = f.obj.obj.obj.obj ◁ counitMap₂ x :=
+  unitInv₂_whiskerLeft f.obj.obj.obj.obj (g := g.obj.obj.obj.obj) (h := h.obj.obj.obj.obj) x
+
+theorem counitMap₂_whiskerRight {f g : a ⟶ b} (x : f ⟶ g) (h : b ⟶ c) :
+    counitMap₂ (x ▷ h) = counitMap₂ x ▷ h.obj.obj.obj.obj :=
+  unitInv₂_whiskerRight (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) x h.obj.obj.obj.obj
+
+theorem counitMap₂_associator (f : a ⟶ b) (g : b ⟶ c) (h : c ⟶ d) :
+    counitMap₂ (α_ f g h).hom =
+      (α_ f.obj.obj.obj.obj g.obj.obj.obj.obj h.obj.obj.obj.obj).hom :=
+  unitInv₂_eq (f := (f.obj.obj.obj.obj ≫ g.obj.obj.obj.obj) ≫ h.obj.obj.obj.obj)
+    (g := f.obj.obj.obj.obj ≫ g.obj.obj.obj.obj ≫ h.obj.obj.obj.obj) rfl
+
+theorem counitMap₂_leftUnitor (f : a ⟶ b) :
+    counitMap₂ (λ_ f).hom = (λ_ f.obj.obj.obj.obj).hom :=
+  unitInv₂_eq (f := 𝟙 _ ≫ f.obj.obj.obj.obj) (g := f.obj.obj.obj.obj) rfl
+
+theorem counitMap₂_rightUnitor (f : a ⟶ b) :
+    counitMap₂ (ρ_ f).hom = (ρ_ f.obj.obj.obj.obj).hom :=
+  unitInv₂_eq (f := f.obj.obj.obj.obj ≫ 𝟙 _) (g := f.obj.obj.obj.obj) rfl
+
+end CounitLaws
+
 set_option backward.isDefEq.respectTransparency false in
 variable (R B) in
 /-- The inverse of the identification `QAssociated2.unit : 𝔄 → (𝔄̂)̲`: the identity on objects and
@@ -158,34 +200,32 @@ maps. -/
 def counit : Pseudofunctor (GUnderlying2 R (QAssociated2 R B)) B where
   obj a := a.obj.as.obj.obj
   map f := f.obj.obj.obj.obj
-  map₂ x := unitInv₂ x
-  map₂_id f := unitInv₂_eq ((unit R B).map₂_id _).symm
-  map₂_comp x y := unitInv₂_comp x y
+  map₂ x := counitMap₂ x
+  map₂_id f := counitMap₂_id f
+  map₂_comp x y := counitMap₂_comp x y
   mapId a := Iso.refl _
   mapComp f g := Iso.refl _
-  map₂_whisker_left f g h x := by
-    change unitInv₂ (f ◁ x) = 𝟙 _ ≫ f.obj.obj.obj.obj ◁ unitInv₂ x ≫ 𝟙 _
-    erw [Category.id_comp, Category.comp_id]
-    exact unitInv₂_whiskerLeft _ x
-  map₂_whisker_right x h := by
-    change unitInv₂ (x ▷ h) = 𝟙 _ ≫ unitInv₂ x ▷ h.obj.obj.obj.obj ≫ 𝟙 _
-    erw [Category.id_comp, Category.comp_id]
-    exact unitInv₂_whiskerRight x _
+  map₂_whisker_left f g h x :=
+    (counitMap₂_whiskerLeft f x).trans
+      ((Category.id_comp _).trans (Category.comp_id _)).symm
+  map₂_whisker_right x h :=
+    (counitMap₂_whiskerRight x h).trans
+      ((Category.id_comp _).trans (Category.comp_id _)).symm
   map₂_associator f g h := by
-    change unitInv₂ (α_ f g h).hom = 𝟙 _ ≫ 𝟙 _ ▷ h.obj.obj.obj.obj ≫
+    refine (counitMap₂_associator f g h).trans ?_
+    change _ = 𝟙 _ ≫ 𝟙 _ ▷ h.obj.obj.obj.obj ≫
       (α_ f.obj.obj.obj.obj g.obj.obj.obj.obj h.obj.obj.obj.obj).hom ≫
         f.obj.obj.obj.obj ◁ 𝟙 _ ≫ 𝟙 _
     rw [Bicategory.id_whiskerRight, Bicategory.whiskerLeft_id, Category.id_comp,
       Category.id_comp, Category.comp_id, Category.comp_id]
-    exact unitInv₂_eq rfl
   map₂_left_unitor f := by
-    change unitInv₂ (λ_ f).hom = 𝟙 _ ≫ 𝟙 _ ▷ f.obj.obj.obj.obj ≫ (λ_ f.obj.obj.obj.obj).hom
+    refine (counitMap₂_leftUnitor f).trans ?_
+    change _ = 𝟙 _ ≫ 𝟙 _ ▷ f.obj.obj.obj.obj ≫ (λ_ f.obj.obj.obj.obj).hom
     rw [Bicategory.id_whiskerRight, Category.id_comp, Category.id_comp]
-    exact unitInv₂_eq rfl
   map₂_right_unitor f := by
-    change unitInv₂ (ρ_ f).hom = 𝟙 _ ≫ f.obj.obj.obj.obj ◁ 𝟙 _ ≫ (ρ_ f.obj.obj.obj.obj).hom
+    refine (counitMap₂_rightUnitor f).trans ?_
+    change _ = 𝟙 _ ≫ f.obj.obj.obj.obj ◁ 𝟙 _ ≫ (ρ_ f.obj.obj.obj.obj).hom
     rw [Bicategory.whiskerLeft_id, Category.id_comp, Category.id_comp]
-    exact unitInv₂_eq rfl
 
 @[simp] theorem counit_map₂ {a b : GUnderlying2 R (QAssociated2 R B)} {f g : a ⟶ b} (x : f ⟶ g) :
     (counit R B).map₂ x = unitInv₂ x := rfl
@@ -208,29 +248,60 @@ theorem unitInv₂_smul {a b : B} {f g : a ⟶ b} (r : R) (x : hom1U (R := R) f 
     rw [unitQPiTwoFunctor.map₂_smul, unit_map₂_unitInv₂]
     rfl)
 
-set_option maxHeartbeats 1000000 in
+section CounitQPiLaws
+variable {a b : GUnderlying2 R (QAssociated2 R B)}
+set_option backward.isDefEq.respectTransparency false
+
+theorem counitMap₂_add {f g : a ⟶ b} (x y : f ⟶ g) :
+    counitMap₂ (x + y) = counitMap₂ x + counitMap₂ y :=
+  unitInv₂_add (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) x y
+
+theorem counitMap₂_smul {f g : a ⟶ b} (r : R) (x : f ⟶ g) :
+    counitMap₂ (r • x) = r • counitMap₂ x :=
+  unitInv₂_smul (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) r x
+
+theorem counitMap₂_β (f : a ⟶ b) :
+    (counit R B).map₂ (PiTwoCategory.β (R := R) f).hom =
+      (PiTwoCategory.β (R := R) f.obj.obj.obj.obj).hom :=
+  unitInv₂_eq (η := (PiTwoCategory.β (R := R) f.obj.obj.obj.obj).hom)
+    (β_hom_unit f.obj.obj.obj.obj)
+
+theorem counitMap₂_ξ (a : GUnderlying2 R (QAssociated2 R B)) :
+    (counit R B).map₂ (PiTwoCategory.ξ (R := R) a).hom =
+      (PiTwoCategory.ξ (R := R) a.obj.as.obj.obj).hom :=
+  unitInv₂_eq (η := (PiTwoCategory.ξ (R := R) a.obj.as.obj.obj).hom)
+    (ξ_hom_unit a.obj.as.obj.obj)
+
+theorem counitMap₂_γ (f : a ⟶ b) :
+    (counit R B).map₂ (QPiTwoCategory.γ (R := R) f).hom =
+      (QPiTwoCategory.γ (R := R) f.obj.obj.obj.obj).hom :=
+  unitInv₂_eq (η := (QPiTwoCategory.γ (R := R) f.obj.obj.obj.obj).hom)
+    (γ_hom_unit f.obj.obj.obj.obj)
+
+end CounitQPiLaws
+
 set_option backward.isDefEq.respectTransparency false in
 /-- The inverse of `QAssociated2.unit` is a (strict) `(Q, Π)`-2-functor with `j = 1`, `k = 1`. -/
 def counitQPiTwoFunctor : QPiTwoFunctor R (counit R B) where
-  map₂_add x y := unitInv₂_add x y
-  map₂_smul r x := unitInv₂_smul r x
+  map₂_add x y := counitMap₂_add x y
+  map₂_smul r x := counitMap₂_smul r x
   j a := Iso.refl _
   β_comm f := by
     simp only [Iso.refl_hom, counit_mapComp, Iso.refl_inv, Bicategory.whiskerLeft_id,
       Bicategory.id_whiskerRight, Category.id_comp]
     erw [Category.comp_id, Category.id_comp]
-    exact unitInv₂_eq (β_hom_unit f.obj.obj.obj.obj)
+    exact counitMap₂_β f
   ξ_comm a := by
     simp only [Iso.refl_hom, counit_mapComp, counit_mapId, Iso.refl_inv,
       Bicategory.whiskerLeft_id, Bicategory.id_whiskerRight, Category.id_comp]
     erw [Category.comp_id, Category.id_comp]
-    exact unitInv₂_eq (ξ_hom_unit a.obj.as.obj.obj)
+    exact counitMap₂_ξ a
   k a := Iso.refl _
   γ_comm f := by
     simp only [Iso.refl_hom, counit_mapComp, Iso.refl_inv, Bicategory.whiskerLeft_id,
       Bicategory.id_whiskerRight, Category.id_comp]
     erw [Category.comp_id, Category.id_comp]
-    exact unitInv₂_eq (γ_hom_unit f.obj.obj.obj.obj)
+    exact counitMap₂_γ f
 
 set_option backward.isDefEq.respectTransparency false in
 /-- `counit ∘ unit = 𝕀`. -/
@@ -249,24 +320,75 @@ theorem unit_comp_counit : (unit R B).comp (counit R B) = Pseudofunctor.id B := 
     erw [PrelaxFunctor.map₂_id, Category.comp_id]
     rfl
 
-set_option maxHeartbeats 4000000 in
-set_option backward.isDefEq.respectTransparency false in
+section CounitCompUnit
+variable {a b c : GUnderlying2 R (QAssociated2 R B)}
+set_option backward.isDefEq.respectTransparency false
+
+/-! The components of `counit ≫ unit` and of the identity agree only after unfolding the nested
+structures of `(𝔄̂)̲`. Each comparison is stated at given objects and morphisms, first against
+the plain 1- or 2-morphism and then against the component of the identity pseudofunctor. -/
+
+private theorem counit_comp_unit_obj (a : GUnderlying2 R (QAssociated2 R B)) :
+    ((counit R B).comp (unit R B)).obj a = a := rfl
+
+private theorem counit_comp_unit_map (f : a ⟶ b) :
+    HEq (((counit R B).comp (unit R B)).map f) f := HEq.rfl
+
+private theorem counit_comp_unit_map_comp (f : a ⟶ b) (g : b ⟶ c) :
+    HEq (((counit R B).comp (unit R B)).map f ≫ ((counit R B).comp (unit R B)).map g)
+      (f ≫ g) := HEq.rfl
+
+private theorem counit_comp_unit_id (a : GUnderlying2 R (QAssociated2 R B)) :
+    HEq (𝟙 (((counit R B).comp (unit R B)).obj a)) (𝟙 a) := HEq.rfl
+
+private theorem counit_comp_unit_map₂_aux {f g : a ⟶ b} (x : f ⟶ g) :
+    HEq (((counit R B).comp (unit R B)).map₂ x) x :=
+  heq_of_eq (unit_map₂_unitInv₂ (f := f.obj.obj.obj.obj) (g := g.obj.obj.obj.obj) x)
+
+private theorem counit_comp_unit_map₂ {f g : a ⟶ b} (x : f ⟶ g) :
+    HEq (((counit R B).comp (unit R B)).map₂ x) ((Pseudofunctor.id _).map₂ x) :=
+  counit_comp_unit_map₂_aux x
+
+private theorem counit_comp_unit_mapComp_hom (f : a ⟶ b) (g : b ⟶ c) :
+    HEq (((counit R B).comp (unit R B)).mapComp f g).hom (Iso.refl (f ≫ g)).hom := by
+  change HEq ((unit R B).map₂ (𝟙 (f.obj.obj.obj.obj ≫ g.obj.obj.obj.obj)) ≫
+    𝟙 ((unit R B).map (f.obj.obj.obj.obj ≫ g.obj.obj.obj.obj))) (𝟙 (f ≫ g))
+  rw [PrelaxFunctor.map₂_id, Category.comp_id]
+  exact HEq.rfl
+
+private theorem counit_comp_unit_mapComp_aux (f : a ⟶ b) (g : b ⟶ c) :
+    HEq (((counit R B).comp (unit R B)).mapComp f g) (Iso.refl (f ≫ g)) :=
+  iso_heq_of_hom_heq (counit_comp_unit_obj a) (counit_comp_unit_obj c)
+    (counit_comp_unit_map (f ≫ g)) (counit_comp_unit_map_comp f g) _ _
+    (counit_comp_unit_mapComp_hom f g)
+
+private theorem counit_comp_unit_mapComp (f : a ⟶ b) (g : b ⟶ c) :
+    HEq (((counit R B).comp (unit R B)).mapComp f g) ((Pseudofunctor.id _).mapComp f g) :=
+  counit_comp_unit_mapComp_aux f g
+
+private theorem counit_comp_unit_mapId_hom (a : GUnderlying2 R (QAssociated2 R B)) :
+    HEq (((counit R B).comp (unit R B)).mapId a).hom (Iso.refl (𝟙 a)).hom := by
+  change HEq ((unit R B).map₂ (𝟙 (𝟙 a.obj.as.obj.obj)) ≫
+    𝟙 ((unit R B).map (𝟙 a.obj.as.obj.obj))) (𝟙 (𝟙 a))
+  rw [PrelaxFunctor.map₂_id, Category.comp_id]
+  exact HEq.rfl
+
+private theorem counit_comp_unit_mapId_aux (a : GUnderlying2 R (QAssociated2 R B)) :
+    HEq (((counit R B).comp (unit R B)).mapId a) (Iso.refl (𝟙 a)) :=
+  iso_heq_of_hom_heq (counit_comp_unit_obj a) (counit_comp_unit_obj a)
+    (counit_comp_unit_map (𝟙 a)) (counit_comp_unit_id a) _ _ (counit_comp_unit_mapId_hom a)
+
+private theorem counit_comp_unit_mapId (a : GUnderlying2 R (QAssociated2 R B)) :
+    HEq (((counit R B).comp (unit R B)).mapId a) ((Pseudofunctor.id _).mapId a) :=
+  counit_comp_unit_mapId_aux a
+
 /-- `unit ∘ counit = 𝕀`. -/
 theorem counit_comp_unit :
-    (counit R B).comp (unit R B) = Pseudofunctor.id (GUnderlying2 R (QAssociated2 R B)) := by
-  refine pseudofunctor_ext rfl HEq.rfl (heq_of_eq ?_) (heq_of_eq ?_) (heq_of_eq ?_)
-  · funext a b f g x
-    exact unit_map₂_unitInv₂ x
-  · funext a b c f g
-    apply Iso.ext
-    change (unit R B).map₂ (𝟙 (f.obj.obj.obj.obj ≫ g.obj.obj.obj.obj)) ≫ 𝟙 (f ≫ g) = 𝟙 (f ≫ g)
-    erw [PrelaxFunctor.map₂_id, Category.comp_id]
-    rfl
-  · funext a
-    apply Iso.ext
-    change (unit R B).map₂ (𝟙 (𝟙 a.obj.as.obj.obj)) ≫ 𝟙 (𝟙 a) = 𝟙 (𝟙 a)
-    erw [PrelaxFunctor.map₂_id, Category.comp_id]
-    rfl
+    (counit R B).comp (unit R B) = Pseudofunctor.id (GUnderlying2 R (QAssociated2 R B)) :=
+  pseudofunctor_ext_of_heq counit_comp_unit_obj counit_comp_unit_map counit_comp_unit_map₂
+    counit_comp_unit_mapComp counit_comp_unit_mapId
+
+end CounitCompUnit
 
 set_option backward.isDefEq.respectTransparency false in
 theorem unitQPiTwoFunctor_comp_counitQPiTwoFunctor_j (a : B) :
@@ -324,29 +446,42 @@ variable {C : Type u₂} [Bicategory.{w₂, v₂} C]
   [LinearBicategory R C] [QPiTwoCategory R C]
   {F : Pseudofunctor B C} (hF : QPiTwoFunctor R F)
 
-set_option maxHeartbeats 1000000 in
+set_option backward.isDefEq.respectTransparency false in
+private theorem comp_unit_map₂ {a b : B} {f g : a ⟶ b} (η : f ⟶ g) :
+    HEq ((F.comp (unit R C)).map₂ η)
+      (((unit R B).comp (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor).map₂ η) :=
+  heq_of_eq (hF.toQPiTwoFunctor_mapQ_map₂ η).symm
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem comp_unit_mapComp {a b c : B} (f : a ⟶ b) (g : b ⟶ c) :
+    HEq ((F.comp (unit R C)).mapComp f g)
+      (((unit R B).comp (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor).mapComp
+        f g) := by
+  refine heq_of_eq (Iso.ext ?_)
+  change (unit R C).map₂ (F.mapComp f g).hom ≫ 𝟙 _ =
+    (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.map₂ (𝟙 _) ≫
+      ((hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.mapComp
+        ((unit R B).map f) ((unit R B).map g)).hom
+  rw [PrelaxFunctor.map₂_id, hF.toQPiTwoFunctor_mapQ_mapComp]
+  erw [Category.comp_id, Category.id_comp]
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem comp_unit_mapId (a : B) :
+    HEq ((F.comp (unit R C)).mapId a)
+      (((unit R B).comp (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor).mapId a) := by
+  refine heq_of_eq (Iso.ext ?_)
+  change (unit R C).map₂ (F.mapId a).hom ≫ 𝟙 _ =
+    (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.map₂ (𝟙 _) ≫
+      ((hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.mapId ((unit R B).obj a)).hom
+  rw [PrelaxFunctor.map₂_id, hF.toQPiTwoFunctor_mapQ_mapId]
+  erw [Category.comp_id, Category.id_comp]
+
 set_option backward.isDefEq.respectTransparency false in
 /-- **`𝔼 ∘ 𝔻 = 𝕀` on 1-morphisms**: `𝔼(ℝ̂) ∘ unit = unit ∘ ℝ` as pseudofunctors. -/
 theorem comp_unit :
-    F.comp (unit R C) = (unit R B).comp (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor := by
-  refine pseudofunctor_ext rfl HEq.rfl (heq_of_eq ?_) (heq_of_eq ?_) (heq_of_eq ?_)
-  · funext a b f g η
-    exact (hF.toQPiTwoFunctor_mapQ_map₂ η).symm
-  · funext a b c f g
-    apply Iso.ext
-    change (unit R C).map₂ (F.mapComp f g).hom ≫ 𝟙 _ =
-      (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.map₂ (𝟙 _) ≫
-        ((hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor.mapComp
-          ((unit R B).map f) ((unit R B).map g)).hom
-    rw [PrelaxFunctor.map₂_id, hF.toQPiTwoFunctor_mapQ_mapComp]
-    erw [Category.comp_id, Category.id_comp]
-  · funext a
-    apply Iso.ext
-    rw [Pseudofunctor.comp_mapId, Pseudofunctor.comp_mapId, Iso.trans_hom, Iso.trans_hom,
-      PrelaxFunctor.map₂Iso_hom, PrelaxFunctor.map₂Iso_hom, unit_mapId, unit_mapId, Iso.refl_hom,
-      Iso.refl_hom]
-    erw [PrelaxFunctor.map₂_id, Category.comp_id, Category.id_comp]
-    exact (hF.toQPiTwoFunctor_mapQ_mapId a).symm
+    F.comp (unit R C) = (unit R B).comp (hF.mapQ.toDegreeZero2 hF.mapQ_isGraded).toPseudofunctor :=
+  pseudofunctor_ext_of_heq (fun _ => rfl) (fun _ => HEq.rfl) (comp_unit_map₂ hF)
+    (comp_unit_mapComp hF) (comp_unit_mapId hF)
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **`𝔼 ∘ 𝔻 = 𝕀` on 1-morphisms**, on the coherence maps `j`. -/
