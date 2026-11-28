@@ -127,6 +127,54 @@ theorem pseudofunctor_ext {F G : Pseudofunctor B C} (h_obj : F.obj = G.obj)
   cases h_id
   rfl
 
+/-- Extensionality for pseudofunctors from componentwise hypotheses. Each hypothesis is checked
+at given objects and morphisms, which is cheaper than comparing the unapplied component
+functions when the two sides agree only after unfolding structures. -/
+theorem pseudofunctor_ext_of_heq {F G : Pseudofunctor B C} (h_obj : ∀ a, F.obj a = G.obj a)
+    (h_map : ∀ {a b : B} (f : a ⟶ b), HEq (F.map f) (G.map f))
+    (h_map₂ : ∀ {a b : B} {f g : a ⟶ b} (η : f ⟶ g), HEq (F.map₂ η) (G.map₂ η))
+    (h_comp : ∀ {a b c : B} (f : a ⟶ b) (g : b ⟶ c), HEq (F.mapComp f g) (G.mapComp f g))
+    (h_id : ∀ a : B, HEq (F.mapId a) (G.mapId a)) : F = G := by
+  obtain ⟨⟨⟨⟨obj, map⟩, map₂⟩, _, _⟩, mapId, mapComp, _, _, _, _, _⟩ := F
+  obtain ⟨⟨⟨⟨obj', map'⟩, map₂'⟩, _, _⟩, mapId', mapComp', _, _, _, _, _⟩ := G
+  dsimp only at h_obj h_map h_map₂ h_comp h_id
+  obtain rfl : obj = obj' := funext h_obj
+  obtain rfl : @map = @map' := by funext a b f; exact eq_of_heq (h_map f)
+  obtain rfl : @map₂ = @map₂' := by funext a b f g η; exact eq_of_heq (h_map₂ η)
+  obtain rfl : @mapComp = @mapComp' := by funext a b c f g; exact eq_of_heq (h_comp f g)
+  obtain rfl : mapId = mapId' := by funext a; exact eq_of_heq (h_id a)
+  rfl
+
+/-- Two 2-isomorphisms between heterogeneously equal 1-morphisms are heterogeneously equal when
+their underlying 2-morphisms are. -/
+theorem iso_heq_of_hom_heq {a a' c c' : C} (ha : a = a')
+    (hc : c = c') {X Y : a ⟶ c} {X' Y' : a' ⟶ c'} (hX : HEq X X') (hY : HEq Y Y')
+    (e : X ≅ Y) (e' : X' ≅ Y') (h : HEq e.hom e'.hom) : HEq e e' := by
+  subst ha hc
+  obtain rfl := eq_of_heq hX
+  obtain rfl := eq_of_heq hY
+  exact heq_of_eq (Iso.ext (eq_of_heq h))
+
+/-- The composition coherence of a composite of two pseudofunctors that are strict at `f`, `g`. -/
+theorem comp_mapComp_eq_eqToIso (F : Pseudofunctor B C) (G : Pseudofunctor C D) {a b c : B}
+    (f : a ⟶ b) (g : b ⟶ c) (h₁ : F.map (f ≫ g) = F.map f ≫ F.map g)
+    (hF : F.mapComp f g = eqToIso h₁)
+    (h₂ : G.map (F.map f ≫ F.map g) = G.map (F.map f) ≫ G.map (F.map g))
+    (hG : G.mapComp (F.map f) (F.map g) = eqToIso h₂) :
+    (F.comp G).mapComp f g = eqToIso ((congrArg G.map h₁).trans h₂) := by
+  ext1
+  change G.map₂ (F.mapComp f g).hom ≫ (G.mapComp (F.map f) (F.map g)).hom = _
+  rw [hF, hG, eqToIso.hom, eqToIso.hom, eqToIso.hom, PrelaxFunctor.map₂_eqToHom, eqToHom_trans]
+
+/-- The identity coherence of a composite of two pseudofunctors that are strict at `a`. -/
+theorem comp_mapId_eq_eqToIso (F : Pseudofunctor B C) (G : Pseudofunctor C D) (a : B)
+    (h₁ : F.map (𝟙 a) = 𝟙 (F.obj a)) (hF : F.mapId a = eqToIso h₁)
+    (h₂ : G.map (𝟙 (F.obj a)) = 𝟙 (G.obj (F.obj a))) (hG : G.mapId (F.obj a) = eqToIso h₂) :
+    (F.comp G).mapId a = eqToIso ((congrArg G.map h₁).trans h₂) := by
+  ext1
+  change G.map₂ (F.mapId a).hom ≫ (G.mapId (F.obj a)).hom = _
+  rw [hF, hG, eqToIso.hom, eqToIso.hom, eqToIso.hom, PrelaxFunctor.map₂_eqToHom, eqToHom_trans]
+
 set_option backward.isDefEq.respectTransparency false in
 /-- Composition of pseudofunctors is associative. -/
 theorem pseudofunctor_comp_assoc (F : Pseudofunctor B C) (G : Pseudofunctor C D)

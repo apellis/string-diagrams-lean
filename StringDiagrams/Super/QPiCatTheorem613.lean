@@ -593,15 +593,12 @@ theorem ED_mapId (A : QPiCat.{w, v, u} R) :
   Iso.ext (hom₂_ext fun Y => (ED_mapId_app A Y).trans (by
     erw [eqToIso.hom, eqToHom_natTrans_app, eqToHom_refl]))
 
-set_option maxHeartbeats 4000000 in
 /-- `𝔼 ∘ 𝔻` is strict on composites. -/
 theorem ED_mapComp {A B C : QPiCat.{w, v, u} R} (F : A ⟶ B) (G : B ⟶ C) :
-    ((DPseudo R).comp (QPiGSCatU.EPseudo R)).mapComp F G = eqToIso (ED_map_comp F G) := by
-  ext1
-  simp only [Pseudofunctor.comp_mapComp, (DStrict R).mapComp_eq_eqToIso,
-    QPiGSCatU.EPseudo_mapComp, eqToIso.hom]
-  erw [Iso.trans_hom, PrelaxFunctor.map₂Iso_hom, eqToIso.hom, eqToIso.hom,
-    PrelaxFunctor.map₂_eqToHom, eqToHom_trans]
+    ((DPseudo R).comp (QPiGSCatU.EPseudo R)).mapComp F G = eqToIso (ED_map_comp F G) :=
+  comp_mapComp_eq_eqToIso (DPseudo R) (QPiGSCatU.EPseudo R) F G ((DStrict R).map_comp F G)
+    ((DStrict R).mapComp_eq_eqToIso F G) (QPiGSCatU.Emap_comp _ _)
+    (QPiGSCatU.EPseudo_mapComp _ _)
 
 variable (R) in
 /-- **Theorem 6.13, `𝔼 ∘ 𝔻 = 𝕀`.** The identification `A ≅ E(D A)` as a strong transformation
@@ -680,26 +677,58 @@ theorem DE_map_comp {A B C : GUnderlying2 R (QPiGSCat.{w, v, u} R)} (F : A ⟶ B
       ((EPseudo R).comp (DPseudo R)).map F ≫ ((EPseudo R).comp (DPseudo R)).map G :=
   (congrArg (DStrict R).map (Emap_comp F G)).trans ((DStrict R).map_comp _ _)
 
-set_option maxHeartbeats 4000000 in
 /-- `𝔻 ∘ 𝔼` is strict on identities. -/
 theorem DE_mapId (B : GUnderlying2 R (QPiGSCat.{w, v, u} R)) :
-    ((EPseudo R).comp (DPseudo R)).mapId B = eqToIso (DE_map_id B) := by
-  ext1
-  simp only [Pseudofunctor.comp_mapId, EPseudo_mapId, (DStrict R).mapId_eq_eqToIso,
-    eqToIso.hom]
-  erw [Iso.trans_hom, PrelaxFunctor.map₂Iso_hom, eqToIso.hom, eqToIso.hom,
-    PrelaxFunctor.map₂_eqToHom, eqToHom_trans]
+    ((EPseudo R).comp (DPseudo R)).mapId B = eqToIso (DE_map_id B) :=
+  comp_mapId_eq_eqToIso (EPseudo R) (DPseudo R) B (Emap_id B) (EPseudo_mapId B)
+    ((DStrict R).map_id _) ((DStrict R).mapId_eq_eqToIso _)
 
 /-- `𝔻 ∘ 𝔼` is strict on composites. -/
 theorem DE_mapComp {A B C : GUnderlying2 R (QPiGSCat.{w, v, u} R)} (F : A ⟶ B) (G : B ⟶ C) :
-    ((EPseudo R).comp (DPseudo R)).mapComp F G = eqToIso (DE_map_comp F G) := by
-  ext1
-  simp only [Pseudofunctor.comp_mapComp, EPseudo_mapComp, (DStrict R).mapComp_eq_eqToIso,
-    eqToIso.hom]
-  erw [Iso.trans_hom, PrelaxFunctor.map₂Iso_hom, eqToIso.hom, eqToIso.hom,
-    PrelaxFunctor.map₂_eqToHom, eqToHom_trans]
+    ((EPseudo R).comp (DPseudo R)).mapComp F G = eqToIso (DE_map_comp F G) :=
+  comp_mapComp_eq_eqToIso (EPseudo R) (DPseudo R) F G (Emap_comp F G) (EPseudo_mapComp F G)
+    ((DStrict R).map_comp _ _) ((DStrict R).mapComp_eq_eqToIso _ _)
 
-set_option maxHeartbeats 4000000 in
+/-- Naturality of `T` on 1-morphisms, for the components of `𝔻` and `𝔼` themselves. -/
+theorem counitHom'_naturality_eq {a b : GUnderlying2 R (QPiGSCat.{w, v, u} R)} (f : a ⟶ b) :
+    Dhom (Emap R f) ≫ counitHom' b = counitHom' a ≫ f :=
+  hom1_eq_of_toFunctor_eq (QAssociated.T_naturality (R := R) (fun1 f))
+
+/-- The naturality equality of `T` is the identity on objects. -/
+theorem counitHom'_naturality_eq_app {a b : GUnderlying2 R (QPiGSCat.{w, v, u} R)} (f : a ⟶ b)
+    (X : (Dobj R (QPiCat.of R (GUnderlying R a.obj.as.carrier))).obj.as.carrier) :
+    (eqToHom (counitHom'_naturality_eq f)).1.1.1.app 0 X = 𝟙 _ :=
+  (eqToHom₂_app_zero (counitHom'_naturality_eq f) X).trans (eqToHom_refl _ _)
+
+/-- The naturality squares of `T` commute with the 2-morphisms, for the components of `𝔻` and
+`𝔼` themselves; `counit_naturality_naturality` restates this for the composite `𝔻 ∘ 𝔼`. -/
+theorem counitHom'_naturality₂ {a b : GUnderlying2 R (QPiGSCat.{w, v, u} R)} {f g : a ⟶ b}
+    (η : f ⟶ g) :
+    Dmap₂ (Emap₂ η) ▷ counitHom' b ≫ eqToHom (counitHom'_naturality_eq g) =
+      eqToHom (counitHom'_naturality_eq f) ≫ counitHom' a ◁ η := by
+  apply hom₂_ext
+  intro X
+  refine (comp₂_app_zero _ _ X).trans ?_
+  refine Eq.trans ?_ (comp₂_app_zero _ _ X).symm
+  refine (congrArg (_ ≫ ·) (counitHom'_naturality_eq_app g X)).trans ?_
+  refine Eq.trans ?_ (congrArg (· ≫ _) (counitHom'_naturality_eq_app f X)).symm
+  refine (Category.comp_id _).trans ?_
+  refine Eq.trans ?_ (Category.id_comp _).symm
+  obtain ⟨⟨X⟩⟩ := X
+  change (QAssociated.T R b.obj.as.carrier).map
+    ((QAssociated.mapNat (GUnderlying.isQPiNatural (isGradedSupernatural₂ η))).app _) =
+      η.1.1.1.app 0 _
+  exact QAssociated.T_map_mapNat_app (fun1 f) (isGradedSupernatural₂ η) _
+
+/-- The naturality squares of `T` commute with the 2-morphisms. -/
+theorem counit_naturality_naturality {a b : GUnderlying2 R (QPiGSCat.{w, v, u} R)} {f g : a ⟶ b}
+    (η : f ⟶ g) :
+    ((EPseudo R).comp (DPseudo R)).map₂ η ▷ counitHom R b ≫
+        (eqToIso (counit_naturality_eq g)).hom =
+      (eqToIso (counit_naturality_eq f)).hom ≫
+        counitHom R a ◁ (Pseudofunctor.id (GUnderlying2 R (QPiGSCat.{w, v, u} R))).map₂ η :=
+  counitHom'_naturality₂ η
+
 variable (R) in
 /-- **Theorem 6.13, `𝔻 ∘ 𝔼 ≅ 𝕀`.** The isomorphisms `T_B : 𝔻(𝔼 B) ≅ B` as a strong
 transformation `𝔻 ∘ 𝔼 ⇒ 𝕀` with identity naturality 2-morphisms. -/
@@ -707,18 +736,7 @@ def counitStrong : Pseudofunctor.StrongTrans ((EPseudo R).comp (DPseudo R))
     (Pseudofunctor.id (GUnderlying2 R (QPiGSCat.{w, v, u} R))) where
   app B := counitHom R B
   naturality F := eqToIso (counit_naturality_eq F)
-  naturality_naturality {a b f g} η := by
-    apply hom₂_ext
-    intro X
-    erw [comp₂_app_zero, comp₂_app_zero, whiskerRight₂_app_zero, whiskerLeft₂_app_zero,
-      eqToIso.hom, eqToIso.hom, eqToHom₂_app_zero (counit_naturality_eq f),
-      eqToHom₂_app_zero (counit_naturality_eq g), eqToHom_refl, eqToHom_refl, Category.comp_id,
-      Category.id_comp]
-    obtain ⟨⟨X⟩⟩ := X
-    change (QAssociated.T R b.obj.as.carrier).map
-      ((QAssociated.mapNat (GUnderlying.isQPiNatural (isGradedSupernatural₂ η))).app _) =
-        η.1.1.1.app 0 _
-    exact QAssociated.T_map_mapNat_app (fun1 f) (isGradedSupernatural₂ η) _
+  naturality_naturality η := counit_naturality_naturality η
   naturality_id A := by
     simp only [DE_mapId, Pseudofunctor.id_mapId, eqToIso.hom, Iso.refl_hom,
       Strict.leftUnitor_eqToIso, Strict.rightUnitor_eqToIso, eqToIso.inv,
